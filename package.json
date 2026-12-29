@@ -1,0 +1,13 @@
+{
+  "name": "running-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "달리기 추첨과 실시간 달리기 게임",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node scripts/game-dev.js",
+    "test": "node --test",
+    "build": "node scripts/site-build.js"
+  }
+}

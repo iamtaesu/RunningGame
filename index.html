@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="only light">
+  <title>RunningGame</title>
+  <style>
+    :root { --cream: #fff6e4; --ink: #3b2a22; --muted: #6e584c; --gold: #ffce4a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--cream); color: var(--ink); font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; word-break: keep-all; }
+    main { width: min(100%, 640px); }
+    h1 { margin: 0 0 20px; font-size: clamp(1.8rem, 6vw, 2.6rem); }
+    nav { display: grid; gap: 16px; }
+    a { display: block; padding: 18px 22px; border: 2.5px solid var(--ink); border-radius: 18px; background: #fff; color: inherit; text-decoration: none; box-shadow: 0 4px 0 var(--ink); }
+    a:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+    a:focus-visible { outline: 3px solid #8adbb8; outline-offset: 3px; }
+    a.main { background: var(--gold); }
+    strong { display: block; font-size: 1.3rem; }
+    span { color: var(--muted); }
+    a.main span { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>RunningGame</h1>
+    <nav>
+      <a class="main" href="/race/"><strong>달리기 추첨</strong><span>이름을 넣으면 캐릭터들이 달려 순위를 정합니다</span></a>
+      <a class="main" href="/roulette/"><strong>행운볼 추첨</strong><span>이름을 넣으면 공들이 핀볼 코스를 굴러 내려와 순위를 정합니다</span></a>
+      <a href="/game/screen.html"><strong>달리기 게임 전광판</strong><span>노트북에서 방을 만들고 QR을 띄웁니다</span></a>
+      <a href="/game/"><strong>달리기 게임 참가</strong><span>휴대폰으로 방 코드를 넣고 들어갑니다</span></a>
+    </nav>
+  </main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#fff6e4">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="color-scheme" content="only light">
+  <title>RunningGame · 달리기 게임</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%23fff6e4%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2721%27 fill=%27%23fff6e4%27 stroke=%27%233b2a22%27 stroke-width=%275%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%279%27 fill=%27%23ffce4a%27/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/game/styles.css">
+</head>
+<body class="game-player">
+  <main id="app" class="player-main">
+    <p class="p-hint">불러오는 중입니다</p>
+  </main>
+  <p id="net-warning" class="net-warning p-net" role="status" hidden>연결이 불안정합니다</p>
+  <div id="rotate" class="p-rotate" role="alert" hidden></div>
+  <noscript><p class="net-warning p-net">이 화면은 자바스크립트를 켜야 쓸 수 있습니다</p></noscript>
+  <script src="/common/kid.js"></script>
+  <script src="/game/shared.js"></script>
+  <script src="/game/render.js"></script>
+  <script src="/game/player.js"></script>
+</body>
+</html>

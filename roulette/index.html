@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#fff6e4">
+  <meta name="color-scheme" content="only light">
+  <title>RunningGame · 행운볼 추첨</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%23fff6e4%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2721%27 fill=%27%23fff6e4%27 stroke=%27%233b2a22%27 stroke-width=%275%27/%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%279%27 fill=%27%23ffce4a%27/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/roulette/styles.css">
+</head>
+<body>
+  <div class="layout">
+    <main class="stage" id="stage">
+      <canvas id="board" aria-label="추첨 경기 화면"></canvas>
+      <!-- 색종이: 결과 판 뒤(판이 위에 그려져 결과 글자를 가리지 않는다). 움직임 줄이기 설정이면 만들지 않는다. -->
+      <div class="confetti" id="confetti" aria-hidden="true" hidden></div>
+      <section class="result" id="result" hidden aria-live="polite">
+        <!-- 결과 판 위쪽 당첨 표시: 1위 공의 색 원 -->
+        <div class="result-head">
+          <span class="winner" id="winner" hidden><span class="winner-ball" id="winner-ball"></span><span class="winner-tag">당첨</span></span>
+          <h2 id="result-title">추첨 결과</h2>
+        </div>
+        <p class="when" id="result-when" hidden></p>
+        <p class="basis" id="result-basis"></p>
+        <ol class="result-list" id="result-list"></ol>
+        <!-- 결과 판 버튼 줄: 빼고 다시와 다시·고치기를 한 줄에(좁으면 줄바꿈) — 순위 목록 자리를 넓힌다. -->
+        <div class="result-actions">
+          <div class="redraw" id="redraw-box" hidden>
+            <span class="redraw-pick">
+              <button type="button" id="redraw-less" aria-label="빼는 수 줄이기">−</button>
+              <span class="redraw-count" id="redraw-count">1명</span>
+              <button type="button" id="redraw-more" aria-label="빼는 수 늘리기">+</button>
+            </span>
+            <button type="button" id="redraw">위에서 1명 빼고 다시</button>
+            <p class="redraw-note" id="redraw-note" hidden></p>
+          </div>
+          <div class="row result-buttons">
+            <button type="button" id="again">같은 이름으로 다시</button>
+            <button type="button" id="edit">이름 고치기</button>
+            <button type="button" id="history-prev" hidden>더 최근 결과</button>
+            <button type="button" id="history-next" hidden>더 지난 결과</button>
+            <button type="button" id="history-close" hidden>닫기</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="panel">
+      <h1>행운볼 추첨</h1>
+      <p id="sound-hint" class="sound-hint" role="status" hidden>소리 재생을 허용하려면 화면을 한 번 눌러 주세요. 기기 음량도 확인하세요.</p>
+      <details class="sound-help">
+        <summary>소리가 안 들리나요?</summary>
+        <p>브라우저 탭의 음소거를 해제하고 기기 음량과 소리 출력 장치를 확인하세요.</p>
+      </details>
+
+      <section class="setup" id="setup">
+        <label class="label" for="names">이름 (줄바꿈이나 쉼표로 구분, 이름*3은 공 3개)</label>
+        <textarea id="names" spellcheck="false" autocomplete="off" placeholder="홍길동&#10;김철수*2, 이영희"></textarea>
+        <p class="count" id="count">공 0개</p>
+        <ul class="errors" id="errors"></ul>
+
+        <label class="label" for="map">맵</label>
+        <select id="map">
+          <option value="random">무작위</option>
+          <option value="bumper-forest">통통 범퍼 숲</option>
+          <option value="bomb-factory">폭탄 공장</option>
+          <option value="windmill-valley">풍차 계곡</option>
+        </select>
+
+        <fieldset class="direction">
+          <legend class="label">순서 기준</legend>
+          <label><input type="radio" name="direction" id="dir-first" value="first"> 1등 우선</label>
+          <label><input type="radio" name="direction" id="dir-last" value="last"> 꼴등 우선</label>
+        </fieldset>
+
+        <button type="button" class="primary start" id="start" disabled>추첨 시작</button>
+        <button type="button" class="history-open" id="history-open" hidden>지난 결과 보기</button>
+        <button type="button" id="import-list" hidden>달리기 추첨의 명단 가져오기</button>
+      </section>
+
+      <section class="live" id="live" hidden>
+        <p class="basis" id="live-basis"></p>
+        <ol class="live-list" id="live-list"></ol>
+        <p class="hint">이름을 누르면 그 공을 따라갑니다(다시 누르면 자동).</p>
+        <div class="row">
+          <button type="button" class="primary" id="shake">흔들기</button>
+          <button type="button" id="stop">그만하기</button>
+        </div>
+      </section>
+
+      <!-- 전체 화면: 패널 오른쪽 아래. 키보드 F로도 전환한다. -->
+      <div class="row tools">
+        <button type="button" id="fullscreen">전체 화면</button>
+      </div>
+    </aside>
+  </div>
+
+  <script src="/roulette/engine.js"></script>
+  <script src="/roulette/maps.js"></script>
+  <script src="/roulette/race.js"></script>
+  <script src="/roulette/render.js"></script>
+  <script src="/roulette/sound.js"></script>
+  <script src="/roulette/app.js"></script>
+</body>
+</html>
