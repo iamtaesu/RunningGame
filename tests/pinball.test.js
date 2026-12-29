@@ -2,9 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const Maps = require('../roulette/maps.js');
-const Race = require('../roulette/race.js');
-const { openApp, memoryStorage } = require('./fake-roulette.js');
+const Maps = require('../pinball/maps.js');
+const Race = require('../pinball/race.js');
+const { openApp, memoryStorage } = require('./fake-pinball.js');
 
 const people = (n) => Array.from({ length: n }, (_, i) => '사람' + (i + 1));
 

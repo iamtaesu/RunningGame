@@ -5,7 +5,7 @@
 // finale: {y1, y2 = goalY} 결승 깔때기 구간(높이 600~1200).
 // passageWidth(map, y): 높이 y의 가로선에서 가장 넓은 빈 폭(좁은 목·넓은 방을 재는 도구).
 // 바깥 벽은 wall에 outer: 'left' | 'right' | 'top' | 'bottom'을 붙인다.
-// 왼쪽·오른쪽 바깥 벽은 맨 위(y=0)에서 결승선 아래까지 끊김 없이 이어진다(tests/roulette/maps.test.js가 검사).
+// 왼쪽·오른쪽 바깥 벽은 맨 위(y=0)에서 결승선 아래까지 끊김 없이 이어진다(tests/pinball/maps.test.js가 검사).
 (function (root, factory) {
   'use strict';
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -17,7 +17,7 @@
   const FINALE_HEIGHT = 1200; // 결승 구간 높이(600~1200)
   // 빠르기(템포). 아래 맵의 세기·속도·주기 숫자는 설계값이고, builder가 엔진에 넘길 때 바꾼다:
   // 범퍼 kick·폭탄 power × TEMPO, 폭탄 쿨다운·움직이는 막대 주기 ÷ TEMPO, 풍차(회전 막대) 속도 × SPINNER_TEMPO.
-  // TEMPO는 엔진(engine.js)의 TEMPO와 같아야 한다(tests/roulette/maps.test.js가 검사).
+  // TEMPO는 엔진(engine.js)의 TEMPO와 같아야 한다(tests/pinball/maps.test.js가 검사).
   const TEMPO = 0.5;
   const SPINNER_TEMPO = 0.375; // 풍차는 다른 것보다 더 천천히 돈다(TEMPO × 0.75)
   // 골인 구멍과 마지막 풍차(세 맵 공통). 결승 깔때기 끝에 둥근 풍차 집이 있고 그 바닥에 골인 구멍(결승 목)이 뚫려 있다.
@@ -29,12 +29,21 @@
   const GATE_CLEAR = 5; // 팔 끝과 풍차 집 벽 사이 틈(공이 못 지나가는 틈)
   const GATE_LIP = 25; // 풍차 집 벽이 풍차 가운데 높이보다 위로 더 감싸는 각도(도)
   const GATE_SPEED = 1.8; // 마지막 풍차 설계 속도(rad/s, SPINNER_TEMPO를 곱해 쓴다)
-  const GATE_HAT_RISE = 60; // 어귀 위 범퍼가 집 위 끝보다 높은 정도
-  const GATE_HAT_R = 12;
-  const GATE_HAT_KICK = 600; // 설계 세기(TEMPO를 곱해 쓴다)
+  // 마지막 장치: 마지막 풍차 어귀에서 막판 순위를 흔드는 것. 맵마다 다르다(finaleFunnel의 opts.last).
+  const LAST_RISE = 62; // 어귀 위 폭탄·통통볼이 집 위 끝보다 높은 정도
+  const LAST_BOMB = { cooldown: 2, blast: 260, power: 1000, under: 90 }; // 폭탄 공장: 아래에서 터져 공을 위로 날리는 큰 폭탄(설계값)
+  const LAST_BALL_R = 22; // 통통 범퍼 숲: 통통볼(큰 범퍼)
+  const LAST_BALL_KICK = 900; // 설계 세기(TEMPO를 곱해 쓴다)
   const GATE_ARC_STEPS = 6; // 풍차 집의 둥근 벽 한쪽을 나누는 선분 수
-  // 코스 중간의 풍차는 팔이 길어(85 이상) 공이 자주 맞고 순위가 뒤섞인다. 좁은 문 안 회전문(door)과 마지막 풍차(gate)만 작다.
+  // 풍차 계곡: 튕김판(갑자기 튀어 오르는 막대). 어귀에 고인 공을 갑자기 깔때기 위로 되쳐 올린다.
+  const LAUNCH_HALF = 52; // 절반 길이
+  const LAUNCH_KICK = 900; // 설계 세기(TEMPO를 곱해 쓴다)
+  const LAUNCH_COOLDOWN = 3.5; // 한 번 친 뒤 쉬는 설계 시간(초, TEMPO로 나눠 쓴다)
+  const LAUNCH_DELAY = 2; // 공이 들어온 뒤 튀어 오를 때까지의 가장 긴 설계 시간(초, 〃). 실제 시각은 시드 난수로 정한다
+  const ARM_ROOM = 34; // 풍차 팔 끝에서 핀까지 비우는 거리(공 지름 22 + 팔·핀 두께. 이보다 좁으면 공이 낀다)
+  // 코스 중간의 풍차는 팔이 길어(120 이상, 가로를 거의 막는 큰 풍차가 많음) 공 대부분이 맞고 순위가 뒤섞인다. 좁은 문 안 회전문(door)과 마지막 풍차(gate)만 작다.
   const BOMB_COOLDOWN = 4; // 폭탄 쿨다운 설계 기본값(초)
+  const NECK_BOMB_COOLDOWN = 2; // 길목 폭탄의 쿨다운 설계값(초)
 
   function round3(value) {
     return Math.round(value * 1000) / 1000;
@@ -74,6 +83,13 @@
         if (def.power !== undefined) def.power = round3(def.power * TEMPO);
         def.cooldown = round3(def.cooldown / TEMPO);
         return add('bomb', def);
+      },
+      launcher(x, y, half, extra) {
+        const def = Object.assign({ type: 'launcher', x, y, half }, extra);
+        def.kick = round3(def.kick * TEMPO);
+        def.cooldown = round3(def.cooldown / TEMPO);
+        def.delay = round3(def.delay / TEMPO);
+        return add('launcher', def);
       },
     };
   }
@@ -144,6 +160,7 @@
   // 결승 깔때기: y1에서 양쪽 바깥 벽부터 모여들어 마지막 풍차 집의 위 끝에 닿고, 둥근 집 벽을 따라 내려가
   // 바닥의 골인 구멍(폭 GOAL_WIDTH)에서 결승 목이 되어 결승선 아래까지 이어진다. 집 안에는 마지막 풍차가 돈다.
   // 반환값은 맵에 넣을 finale. opts.cx = 구멍 가운데 x(기본 가운데). opts.spin = 풍차가 도는 방향(1 또는 -1).
+  // opts.last = 마지막 장치: 'bomb'(폭탄), 'ball'(통통볼), 'launcher'(튕김판).
   // opts.waists = 중간에 꺾이는 허리 [{y, left, right}](위에서부터)로 깔때기 모양을 바꾼다(두 단 깔때기 등).
   function finaleFunnel(b, y1, goalY, opts) {
     const o = opts || {};
@@ -171,8 +188,15 @@
       for (let i = 1; i < side.length; i++) b.wall(side[i - 1][0], side[i - 1][1], side[i][0], side[i][1]);
     }
     b.spinner(g.cx, round3(g.y), GATE_ARM, (o.spin === 1 ? 1 : -1) * GATE_SPEED, { arms: GATE_ARMS, gate: true });
-    // 풍차 집 어귀 위 작은 범퍼: 풍차 앞에 모인 공을 되쳐 차례를 섞는다.
-    b.bumper(g.cx, round3(g.lipY - GATE_HAT_RISE), GATE_HAT_R, { kick: GATE_HAT_KICK });
+    // 마지막 장치: 풍차 앞에 모인 공을 깔때기 위로 되돌려 보내 막판 순위를 흔든다.
+    const lastY = round3(g.lipY - LAST_RISE);
+    if (o.last === 'bomb') b.bomb(g.cx, lastY, 18, LAST_BOMB);
+    else if (o.last === 'ball') b.bumper(g.cx, lastY, LAST_BALL_R, { kick: LAST_BALL_KICK });
+    else {
+      // 풍차 팔이 닿는 곳 바로 위. 어귀에 고인 공과 풍차 위 칸에 막 들어선 공까지 쳐올린다.
+      const plate = { above: 70, below: 46, kick: LAUNCH_KICK, cooldown: LAUNCH_COOLDOWN, delay: LAUNCH_DELAY };
+      b.launcher(g.cx, round3(g.y - GATE_ARM - 10), LAUNCH_HALF, plate);
+    }
     return { y1, y2: goalY };
   }
 
@@ -184,9 +208,15 @@
     });
   }
 
+  // 길목 폭탄: 좁은 목(아래 끝 bottom, 문 길이 length)의 문 어귀마다 하나씩. 몰려드는 공을 위로 되던지고 먼저 든 공은 아래로 밀어낸다.
+  // 뒤따르는 공도 맞도록 보통 폭탄보다 빨리(실제 4초) 다시 장전된다.
+  function neckBombs(b, bottom, length, centers) {
+    for (const c of centers) b.bomb(c, bottom - length - 20, 18, { cooldown: NECK_BOMB_COOLDOWN });
+  }
+
   // ── 통통 범퍼 숲 ────────────────────────────────────────────
-  // 핀 숲과 범퍼가 많은 넓은 방과 좁은 목이 번갈아 나오고, 방마다 폭탄·회전 막대가 있다.
-  // 마지막은 풍차 둘이 도는 큰 결승 깔때기와, 골인 구멍 위 마지막 풍차. 튕김 위주.
+  // 핀 숲과 범퍼가 많은 넓은 방과 좁은 목이 번갈아 나오고, 방마다 폭탄·회전 막대가 있다. 목의 문 어귀마다 길목 폭탄이 있다.
+  // 마지막은 큰 풍차가 도는 결승 깔때기와, 골인 구멍 위 마지막 풍차. 튕김 위주.
   function bumperForest() {
     const b = builder();
     const near = (list, d) => (x, y) => list.some(([bx, by]) => Math.hypot(x - bx, y - by) < d);
@@ -203,78 +233,85 @@
     // 1목: 문 둘(가운데 바위 위 범퍼가 공을 갈라 친다) → 문마다 아래 폭탄.
     b.bumper(400, 790, 22);
     let y = neck(b, 760, 130, 150, 80, [245, 555]);
+    neckBombs(b, y, 80, [245, 555]);
     b.bomb(245, y + 45, 18);
     b.bomb(555, y + 45, 18);
 
-    // 2방: 범퍼 숲. 아래쪽 양옆에 회전 막대.
+    // 2방: 범퍼 숲. 아래쪽에 가로를 거의 막는 큰 풍차.
     const bumpers2 = [
       [400, y + 170],
       [160, y + 250],
       [640, y + 250],
-      [280, y + 390],
-      [520, y + 390],
+      [280, y + 350],
+      [520, y + 350],
     ];
-    pegForest(b, y + 130, 6, 90, 70, 7, near(bumpers2, 62));
+    const mill2 = [360, y + 610];
+    pegForest(b, y + 130, 6, 90, 70, 7, (x, py) => near(bumpers2, 62)(x, py) || near([mill2], 205 + ARM_ROOM)(x, py));
     for (const [x, py] of bumpers2) b.bumper(x, py, 28);
-    b.spinner(190, y + 610, 115, -2.5);
-    b.spinner(610, y + 610, 115, 2.5);
-    y += 720;
+    b.spinner(mill2[0], mill2[1], 205, -1.9, { arms: 4 });
+    b.bumper(690, y + 540, 24, { kick: 800 }); // 풍차 오른쪽으로 빠지는 공을 되친다
+    y += 800;
 
-    // 2목: 좁은 문 셋(바위 위 범퍼 둘) → 가운데 아래 폭탄.
+    // 2목: 좁은 문 셋(바위 위 범퍼 둘) → 문마다 아래 폭탄.
     b.bumper(282, y + 60, 18);
     b.bumper(518, y + 60, 18);
     y = neck(b, y, 130, 130, 80, [165, 400, 635]);
-    b.bomb(400, y + 60, 18);
+    neckBombs(b, y, 80, [165, 400, 635]);
+    for (const x of [165, 400, 635]) b.bomb(x, y + 60, 18);
 
     // 3방: 큰 범퍼 사이 핀, 가운데 회전 막대.
     const bumpers3 = [
       [560, y + 190],
       [190, y + 260],
-      [420, y + 340],
-      [650, y + 400],
+      [420, y + 320],
+      [650, y + 380],
     ];
-    pegForest(b, y + 130, 6, 80, 65, 7, near(bumpers3, 60));
+    const mill3 = [400, y + 610];
+    pegForest(b, y + 130, 6, 80, 65, 7, (x, py) => near(bumpers3, 60)(x, py) || near([mill3], 210 + ARM_ROOM)(x, py));
     for (const [x, py] of bumpers3) b.bumper(x, py, 26);
-    b.spinner(400, y + 590, 130, 2.2);
-    b.bumper(160, y + 500, 22, { kick: 800 });
-    b.bumper(640, y + 500, 22, { kick: 800 });
-    b.bumper(220, y + 640, 18, { kick: 800 });
-    b.bumper(580, y + 640, 18, { kick: 800 });
-    y += 720;
+    b.spinner(mill3[0], mill3[1], 210, 1.9, { arms: 4 });
+    // 풍차 옆으로 빠지는 공을 풍차 쪽으로 되치는 범퍼.
+    b.bumper(100, y + 520, 24, { kick: 800 });
+    b.bumper(700, y + 520, 24, { kick: 800 });
+    b.bumper(110, y + 690, 22, { kick: 800 });
+    b.bumper(690, y + 690, 22, { kick: 800 });
+    y += 845;
 
     // 3목: 문 둘(조금 왼쪽으로 치우침, 바위 위 범퍼) → 문마다 아래 폭탄.
     b.bumper(385, y + 28, 22);
     y = neck(b, y, 130, 150, 80, [225, 545]);
+    neckBombs(b, y, 80, [225, 545]);
     b.bomb(225, y + 45, 18);
     b.bomb(545, y + 45, 18);
 
-    // 4방: 촘촘한 핀 숲 가운데 큰 범퍼 둘과 폭탄.
+    // 4방: 촘촘한 핀 숲 가운데 큰 범퍼 둘과 폭탄, 아래 오른쪽으로 치우친 큰 풍차.
     const bumpers4 = [
-      [270, y + 300],
-      [530, y + 300],
+      [230, y + 230],
+      [570, y + 230],
     ];
-    pegForest(b, y + 140, 8, 70, 50, 7, near(bumpers4.concat([[400, y + 420]]), 58));
+    const mill4 = [440, y + 480];
+    pegForest(b, y + 140, 7, 70, 50, 7, (x, py) => near(bumpers4.concat([[400, y + 200]]), 58)(x, py) || near([mill4], 205 + ARM_ROOM)(x, py));
     for (const [x, py] of bumpers4) b.bumper(x, py, 30);
-    b.bomb(400, y + 420, 18);
-    // 숲 아래 범퍼 무리: 양옆으로 빠진 공을 가운데로 되친다.
-    b.bumper(110, y + 540, 22, { kick: 800 });
-    b.bumper(690, y + 540, 22, { kick: 800 });
-    b.bumper(250, y + 570, 18, { kick: 800 });
-    b.bumper(550, y + 570, 18, { kick: 800 });
-    y += 620;
+    b.bomb(400, y + 200, 18);
+    b.spinner(mill4[0], mill4[1], 205, -1.9, { arms: 4 });
+    // 풍차 옆으로 빠진 공을 풍차 쪽으로 되친다.
+    b.bumper(120, y + 520, 24, { kick: 800 });
+    b.bumper(725, y + 590, 22, { kick: 800 });
+    y += 712;
 
     // 4목: 문 둘(가운데 바위가 넓음, 바위 위 범퍼) → 문마다 아래 범퍼.
     b.bumper(400, y + 22, 24, { kick: 850 });
     y = neck(b, y, 130, 140, 80, [240, 560]);
+    neckBombs(b, y, 80, [240, 560]);
     b.bumper(240, y + 70, 22, { kick: 850 });
     b.bumper(560, y + 70, 22, { kick: 850 });
 
     // 5방: 엇갈린 짧은 비탈 둘 사이로 범퍼와 회전 막대.
-    b.wall(0, y + 160, 300, y + 230);
-    b.wall(WIDTH, y + 330, 500, y + 400);
-    b.bumper(560, y + 200, 26);
-    b.bumper(240, y + 380, 26);
-    b.spinner(400, y + 290, 100, -2.6);
+    b.wall(0, y + 160, 220, y + 215);
+    b.wall(WIDTH, y + 330, 590, y + 382);
+    b.bumper(610, y + 175, 24);
+    b.bumper(190, y + 395, 24);
+    b.spinner(400, y + 290, 150, -2.2, { arms: 3 });
     pegForest(b, y + 470, 3, 90, 60, 7);
     y += 660;
 
@@ -282,29 +319,33 @@
     b.bumper(285, y + 62, 18, { kick: 850 });
     b.bumper(515, y + 62, 18, { kick: 850 });
     y = neck(b, y, 130, 130, 80, [170, 400, 630]);
+    neckBombs(b, y, 80, [170, 400, 630]);
     b.bumper(170, y + 70, 20, { kick: 850 });
     b.bumper(400, y + 90, 20, { kick: 850 });
     b.bumper(630, y + 70, 20, { kick: 850 });
 
-    // 6방: 마지막 핀 숲과 범퍼.
+    // 6방: 마지막 핀 숲과 범퍼, 아래 왼쪽으로 치우친 큰 풍차.
     const bumpers6 = [
       [200, y + 230],
       [600, y + 230],
-      [400, y + 350],
+      [400, y + 180],
     ];
+    const mill6 = [360, y + 470];
     const sides6 = [
       [110, y + 150],
       [690, y + 150],
     ];
-    pegForest(b, y + 140, 5, 80, 60, 7, near(bumpers6.concat(sides6), 56));
+    pegForest(b, y + 140, 5, 80, 60, 7, (x, py) => near(bumpers6.concat(sides6), 56)(x, py) || near([mill6], 205 + ARM_ROOM)(x, py));
     for (const [x, py] of bumpers6) b.bumper(x, py, 24);
     for (const [x, py] of sides6) b.bumper(x, py, 22, { kick: 800 });
-    y += 480;
+    b.spinner(mill6[0], mill6[1], 205, 1.9, { arms: 4 });
+    b.bumper(690, y + 440, 24, { kick: 800 });
+    y += 690;
 
-    // 결승 깔때기: 풍차 둘이 깔때기 가운데를 휘젓고, 끝에 마지막 풍차와 골인 구멍(finaleFunnel).
+    // 결승 깔때기: 큰 풍차가 깔때기 가운데를 휘젓고, 끝에 마지막 풍차와 골인 구멍(finaleFunnel).
     const goalY = y + FINALE_HEIGHT;
     const height = goalY + 200;
-    const finale = finaleFunnel(b, y, goalY);
+    const finale = finaleFunnel(b, y, goalY, { last: 'ball' });
     const gate = gatePlace(WIDTH / 2, goalY);
     const fy = (t) => y + (goalY - y) * t;
     const funnelBumpers = [
@@ -315,20 +356,20 @@
       [400, fy(0.24)],
       [180, fy(0.31)],
       [620, fy(0.31)],
-      [400, fy(0.34)],
     ];
+    const windmill = [400, fy(0.43)];
     // 깔때기 윗부분 핀 숲: 공이 천천히 내려오며 깔때기에 고인다(깔때기 벽 안쪽만).
     const wallX = (py) => ((gate.cx - gate.lipX) * (py - y)) / (gate.lipY - y);
-    pegForest(b, fy(0.06), 7, 70, 55, 7, (x, py) => near(funnelBumpers, 56)(x, py) || x < wallX(py) + 40 || x > WIDTH - wallX(py) - 40);
+    pegForest(b, fy(0.06), 7, 70, 55, 7, (x, py) => near(funnelBumpers, 56)(x, py) || near([windmill], 170 + ARM_ROOM)(x, py) || x < wallX(py) + 40 || x > WIDTH - wallX(py) - 40);
     for (const [x, py] of funnelBumpers) b.bumper(x, py, 24);
-    b.spinner(280, fy(0.42), 110, 2.2);
-    b.spinner(520, fy(0.42), 110, -2.2);
-    b.bomb(400, fy(0.52), 18, { cooldown: 2, blast: 180 });
-    b.bumper(282, fy(0.56), 16, { kick: 750 });
-    b.bumper(518, fy(0.56), 16, { kick: 750 });
+    b.spinner(windmill[0], windmill[1], 170, 3.2, { arms: 4 });
+    b.bomb(400, fy(0.615), 18, { cooldown: 4, blast: 120, power: 500 });
+    // 깔때기 벽에서 공 두 개 폭 넘게 띄운다(좁으면 벽과 범퍼 사이에 공이 낀다).
+    b.bumper(318, fy(0.6), 16, { kick: 350 });
+    b.bumper(482, fy(0.6), 16, { kick: 350 });
     // 마지막 풍차 위 범퍼 둘과 폭탄: 풍차 앞에 고인 공을 되쳐서 마지막까지 순서가 바뀐다.
-    b.bumper(325, goalY - 400, 16, { kick: 700 });
-    b.bumper(475, goalY - 400, 16, { kick: 700 });
+    b.bumper(325, goalY - 400, 16, { kick: 450 });
+    b.bumper(475, goalY - 400, 16, { kick: 450 });
     b.bomb(400, goalY - 370, 14, { cooldown: 2.5, blast: 150, power: 750 });
     outerWalls(b, height);
 
@@ -358,133 +399,174 @@
 
   // ── 폭탄 공장 ──────────────────────────────────────────────
   // 폭탄이 깔린 작업실(넓은 방)과 움직이는 막대 문이 지키는 좁은 문(목)이 번갈아 나온다.
-  // 문을 빠져나오면 바로 폭탄이 기다린다. 마지막은 한쪽으로 치우친 출하구 깔때기와 큰 풍차, 골인 구멍 위 마지막 풍차.
+  // 문 어귀마다 길목 폭탄이 있고, 문을 빠져나오면 또 폭탄이 기다린다. 마지막은 한쪽으로 치우친 출하구 깔때기와 큰 풍차, 골인 구멍 위 마지막 풍차.
   function bombFactory() {
     const b = builder();
     const near = (list, d) => (x, y) => list.some(([bx, by]) => Math.hypot(x - bx, y - by) < d);
     const DOOR = 1.5; // 막대 문 기본 주기(초)
 
-    // 1작업실: 핀 사이 폭탄 둘과 범퍼 셋.
+    // 폭탄은 공을 막지 않으므로 풍차 옆 빈자리에도 둔다. 쿨다운이 길어(실제 8초) 개수가 많아야 뒤따르는 공도 터뜨린다.
+    const bombs = (list) => list.forEach(([x, py]) => b.bomb(x, py, 18));
+
+    // 1작업실: 핀 사이 폭탄 다섯과 범퍼 셋.
     const room1 = [
-      [250, 430],
-      [550, 430],
       [400, 340],
       [110, 520],
       [690, 520],
     ];
-    pegForest(b, 300, 5, 90, 60, 7, near(room1, 55));
-    b.bomb(250, 430, 18);
-    b.bomb(550, 430, 18);
+    const bombs1 = [
+      [250, 430],
+      [550, 430],
+      [400, 480],
+      [150, 340],
+      [650, 340],
+    ];
+    pegForest(b, 300, 5, 90, 60, 7, near(room1.concat(bombs1), 55));
+    bombs(bombs1);
     b.bumper(400, 340, 26);
     b.bumper(110, 520, 24);
     b.bumper(690, 520, 24);
 
     // 1문: 문 둘, 문마다 막대 문 → 아래 폭탄.
     let y = neck(b, 600, 120, 150, 80, [245, 555]);
+    neckBombs(b, y, 80, [245, 555]);
     gateDoors(b, y - 55, [245, 555], 60, 32, DOOR);
     b.bomb(245, y + 50, 18);
     b.bomb(555, y + 50, 18);
 
-    // 2작업실: 범퍼와 핀 아래, 벽 쪽 기울어진 움직이는 선반과 회전 막대 둘.
-    b.bumper(400, y + 170, 28);
-    b.bumper(400, y + 320, 22);
-    pegForest(b, y + 140, 4, 100, 60, 7, near([[400, y + 170], [400, y + 320]], 50));
-    b.slider(30, y + 370, 150, y + 405, 40, 0, 2.6);
-    b.slider(770, y + 370, 650, y + 405, -40, 0, 2.6);
-    b.spinner(280, y + 470, 90, 2.6);
-    b.spinner(520, y + 470, 90, -2.6);
-    y += 540;
-
-    // 2문: 좁은 문 셋, 막대 문 셋 → 문 사이 아래 폭탄 둘.
-    y = neck(b, y, 120, 130, 80, [165, 400, 635]);
-    gateDoors(b, y - 55, [165, 400, 635], 50, 28, DOOR);
-    b.bomb(280, y + 60, 18);
-    b.bomb(520, y + 60, 18);
-
-    // 3작업실: 폭탄 넷이 엇갈린 폭탄 밭과 범퍼.
-    const room3 = [
-      [160, y + 220],
-      [400, y + 200],
-      [640, y + 220],
-      [280, y + 360],
-      [520, y + 360],
+    // 2작업실: 범퍼와 핀 사이 폭탄 둘, 아래 벽 쪽 기울어진 움직이는 선반과 큰 풍차, 풍차 양옆 폭탄 둘.
+    const bombs2 = [
+      [210, y + 220],
+      [590, y + 220],
+      [115, y + 470],
+      [725, y + 470],
     ];
-    pegForest(b, y + 140, 5, 80, 65, 7, (x, py) => near(room3, 55)(x, py) || near([[400, y + 470]], 105)(x, py));
-    b.bomb(160, y + 220, 18);
-    b.bomb(640, y + 220, 18);
+    bombs(bombs2);
+    b.bumper(400, y + 170, 28);
+    pegForest(b, y + 140, 3, 100, 60, 7, near([[400, y + 170]].concat(bombs2), 50));
+    b.slider(30, y + 320, 150, y + 355, 40, 0, 2.6);
+    b.slider(770, y + 320, 650, y + 355, -40, 0, 2.6);
+    b.spinner(430, y + 530, 205, 1.9, { arms: 4 });
+    y += 685;
+
+    // 2문: 좁은 문 셋, 막대 문 셋 → 문마다 아래 폭탄.
+    y = neck(b, y, 120, 130, 80, [165, 400, 635]);
+    neckBombs(b, y, 80, [165, 400, 635]);
+    gateDoors(b, y - 55, [165, 400, 635], 50, 28, DOOR);
+    bombs([[165, y + 60], [400, y + 60], [635, y + 60]]);
+
+    // 3작업실: 폭탄 일곱이 엇갈린 폭탄 밭과 범퍼.
+    const bombs3 = [
+      [160, y + 220],
+      [640, y + 220],
+      [280, y + 330],
+      [520, y + 330],
+      [400, y + 320],
+      [90, y + 380],
+      [710, y + 380],
+    ];
+    pegForest(b, y + 140, 5, 80, 65, 7, (x, py) => near(bombs3.concat([[400, y + 200]]), 55)(x, py) || near([[400, y + 585]], 190 + ARM_ROOM)(x, py));
+    bombs(bombs3);
     b.bumper(400, y + 200, 28);
-    b.bomb(280, y + 360, 18);
-    b.bomb(520, y + 360, 18);
-    b.spinner(400, y + 470, 85, -2.8);
-    y += 520;
+    b.spinner(400, y + 585, 190, -2.0, { arms: 4 });
+    // 풍차 옆으로 빠지는 공을 되치는 범퍼.
+    b.bumper(105, y + 500, 22, { kick: 800 });
+    b.bumper(695, y + 500, 22, { kick: 800 });
+    y += 755;
 
     // 3문: 문 둘(오른쪽으로 치우침), 막대 문.
     y = neck(b, y, 120, 150, 80, [255, 560]);
+    neckBombs(b, y, 80, [255, 560]);
     gateDoors(b, y - 55, [255, 560], 60, 32, DOOR);
 
-    // 4작업실: 범퍼·폭탄·핀 아래 가운데 회전 막대와 벽 쪽 움직이는 선반.
+    // 4작업실: 범퍼·폭탄·핀 아래 가운데 큰 풍차와 양옆 폭탄, 벽 쪽 움직이는 선반.
     const room4 = [
       [255, y + 110],
       [560, y + 110],
+    ];
+    const bombs4 = [
       [150, y + 230],
       [650, y + 230],
+      [400, y + 220],
+      [110, y + 490],
+      [690, y + 490],
     ];
-    pegForest(b, y + 170, 3, 90, 60, 7, near(room4, 55));
+    pegForest(b, y + 170, 3, 90, 60, 7, (x, py) => near(room4.concat(bombs4), 55)(x, py) || near([[400, y + 520]], 200 + ARM_ROOM)(x, py));
     b.bumper(255, y + 110, 24);
     b.bumper(560, y + 110, 24);
-    b.bomb(150, y + 230, 18);
-    b.bomb(650, y + 230, 18);
-    b.spinner(400, y + 440, 125, 2.3);
-    b.slider(30, y + 400, 170, y + 440, 50, 0, 2.2);
-    b.slider(770, y + 400, 630, y + 440, -50, 0, 2.2);
-    y += 530;
+    bombs(bombs4);
+    b.spinner(400, y + 520, 200, 1.9, { arms: 4 });
+    b.slider(30, y + 330, 150, y + 365, 40, 0, 2.2);
+    b.slider(770, y + 330, 650, y + 365, -40, 0, 2.2);
+    y += 655;
 
     // 4문: 좁은 문 셋, 막대 문 → 아래 범퍼와 폭탄.
     y = neck(b, y, 120, 130, 80, [170, 400, 630]);
+    neckBombs(b, y, 80, [170, 400, 630]);
     gateDoors(b, y - 55, [170, 400, 630], 50, 28, DOOR);
     b.bomb(400, y + 70, 18);
     b.bumper(200, y + 90, 22);
     b.bumper(600, y + 90, 22);
 
-    // 5작업실: 촘촘한 핀 숲 가운데 폭탄, 아래 회전 막대 둘.
-    pegForest(b, y + 170, 6, 70, 50, 7, near([[400, y + 290]], 50));
-    b.bomb(400, y + 290, 18);
-    b.spinner(160, y + 540, 105, -2.4);
-    b.spinner(640, y + 540, 105, 2.4);
-    y += 620;
+    // 5작업실: 촘촘한 핀 숲 사이 폭탄 넷, 아래 왼쪽으로 치우친 큰 풍차.
+    const mill5 = [300, y + 555];
+    const bombs5 = [
+      [400, y + 290],
+      [190, y + 250],
+      [610, y + 250],
+      [570, y + 400],
+    ];
+    pegForest(b, y + 170, 6, 70, 50, 7, (x, py) => near(bombs5, 50)(x, py) || near([mill5], 205 + ARM_ROOM)(x, py));
+    bombs(bombs5);
+    b.spinner(mill5[0], mill5[1], 205, -1.9, { arms: 4 });
+    b.bumper(650, y + 520, 24, { kick: 800 }); // 풍차 오른쪽으로 빠지는 공을 되친다
+    y += 730;
 
     // 5문: 문 둘, 막대 문 → 아래 폭탄.
     y = neck(b, y, 120, 150, 80, [240, 560]);
+    neckBombs(b, y, 80, [240, 560]);
     gateDoors(b, y - 55, [240, 560], 60, 32, DOOR);
     b.bomb(240, y + 50, 18);
     b.bomb(560, y + 50, 18);
 
-    // 6작업실: 핀 숲과 범퍼, 아래 벽 쪽 움직이는 선반.
+    // 6작업실: 핀 숲과 범퍼·폭탄 셋씩, 아래 벽 쪽 움직이는 선반.
     const room6 = [
       [400, y + 200],
       [180, y + 300],
       [620, y + 300],
     ];
-    pegForest(b, y + 140, 5, 80, 60, 7, near(room6, 55));
+    const bombs6 = [
+      [290, y + 210],
+      [510, y + 210],
+      [400, y + 350],
+    ];
+    pegForest(b, y + 140, 5, 80, 60, 7, near(room6.concat(bombs6), 55));
+    bombs(bombs6);
     for (const [x, py] of room6) b.bumper(x, py, 24);
     b.slider(30, y + 420, 170, y + 460, 50, 0, 2.4);
     b.slider(770, y + 420, 630, y + 460, -50, 0, 2.4);
     y += 520;
 
-    // 6문: 좁은 문 셋(바위 위 범퍼 둘), 막대 문 → 문 사이 아래 폭탄 둘.
+    // 6문: 좁은 문 셋(바위 위 범퍼 둘), 막대 문 → 문마다 아래 폭탄.
     b.bumper(282, y + 60, 16, { kick: 800 });
     b.bumper(518, y + 60, 16, { kick: 800 });
     y = neck(b, y, 120, 130, 80, [165, 400, 635]);
+    neckBombs(b, y, 80, [165, 400, 635]);
     gateDoors(b, y - 55, [165, 400, 635], 50, 28, DOOR);
-    b.bomb(280, y + 60, 18);
-    b.bomb(520, y + 60, 18);
+    bombs([[165, y + 60], [400, y + 60], [635, y + 60]]);
 
-    // 7작업실(포장실): 마지막 핀 숲과 범퍼 둘, 아래 서로 엇갈려 오가는 컨베이어 막대 둘.
+    // 7작업실(포장실): 마지막 핀 숲과 범퍼 둘·폭탄 셋, 아래 서로 엇갈려 오가는 컨베이어 막대 둘.
     const room7 = [
       [260, y + 260],
       [540, y + 260],
     ];
-    pegForest(b, y + 150, 4, 80, 60, 7, near(room7, 55));
+    const bombs7 = [
+      [400, y + 270],
+      [120, y + 250],
+      [680, y + 250],
+    ];
+    pegForest(b, y + 150, 4, 80, 60, 7, near(room7.concat(bombs7), 55));
+    bombs(bombs7);
     for (const [x, py] of room7) b.bumper(x, py, 26);
     b.slider(130, y + 400, 270, y + 400, 70, 0, 2.0);
     b.slider(530, y + 400, 670, y + 400, -70, 0, 2.0);
@@ -495,7 +577,7 @@
     const goalY = y + FINALE_HEIGHT;
     const height = goalY + 200;
     const cx = 520;
-    const finale = finaleFunnel(b, y, goalY, { cx });
+    const finale = finaleFunnel(b, y, goalY, { cx, last: 'bomb' });
     const gate = gatePlace(cx, goalY);
     const fy = (t) => y + (goalY - y) * t;
     // 깔때기 벽(마지막 풍차 집 위 끝까지)의 x
@@ -511,9 +593,9 @@
       [260, fy(0.37)],
       [640, fy(0.37)],
     ];
-    const windmill = [450, fy(0.5)];
+    const windmill = [462, fy(0.5)];
     const midBomb = [300, fy(0.43)];
-    // 깔때기 핀 숲은 풍차 팔이 닿는 곳(풍차 중심에서 155 안)을 비우고 풍차 옆까지 내려온다.
+    // 깔때기 핀 숲은 풍차 팔이 닿는 곳(풍차 팔 길이 + ARM_ROOM 안)을 비우고 풍차 옆까지 내려온다.
     pegForest(
       b,
       fy(0.05),
@@ -523,17 +605,17 @@
       7,
       (x, py) =>
         near(funnelBumpers.concat(sideBumpers, [[420, fy(0.2)], midBomb]), 56)(x, py) ||
-        near([windmill], 155)(x, py) ||
+        near([windmill], 138 + ARM_ROOM)(x, py) ||
         x < leftX(py) + 40 ||
         x > rightX(py) - 40
     );
     for (const [x, py] of funnelBumpers) b.bumper(x, py, 24);
     b.bomb(420, fy(0.2), 18, { blast: 140, power: 700 });
-    b.spinner(windmill[0], windmill[1], 130, 2.2, { arms: 3 });
+    b.spinner(windmill[0], windmill[1], 138, 2.2, { arms: 4 });
     for (const [x, py] of sideBumpers) b.bumper(x, py, 16, { kick: 750 });
     b.bomb(midBomb[0], midBomb[1], 16, { cooldown: 2, blast: 170 });
     // 풍차 아래 컨베이어 막대: 좌우로 오가며 떨어지는 공을 받았다 놓는다.
-    b.slider(425, fy(0.62), 545, fy(0.62), 65, 0, 2.2);
+    b.slider(425, fy(0.63), 545, fy(0.63), 65, 0, 2.2);
     b.bomb(cx - 40, fy(0.68), 16, { blast: 130, power: 650, cooldown: 3 });
     outerWalls(b, height);
 
@@ -587,15 +669,15 @@
       [150, 470],
       [650, 470],
     ];
-    pegForest(b, 290, 5, 85, 60, 7, near(field1, 55));
+    pegForest(b, 290, 5, 85, 60, 7, (x, py) => near(field1, 55)(x, py) || near([[200, 715], [600, 715]], 178 + ARM_ROOM)(x, py));
     b.bomb(400, 400, 18);
     b.bumper(150, 470, 24);
     b.bumper(650, 470, 24);
 
     // 1관문: 큰 풍차 둘이 나란히 서로 반대로 돈다(가운데 틈과 양옆 틈).
-    let y = 700;
-    b.spinner(220, y, 150, 1.2, { arms: 3 });
-    b.spinner(580, y, 150, -1.2, { arms: 3 });
+    let y = 715;
+    b.spinner(200, y, 178, 1.8, { arms: 4 });
+    b.spinner(600, y, 178, -1.8, { arms: 4 });
     y += 150;
 
     // 2들판: 범퍼 고리와 폭탄 둘, 아래 가운데 큰 풍차.
@@ -603,52 +685,54 @@
       [400, y + 90],
       [220, y + 170],
       [580, y + 170],
-      [400, y + 260],
     ];
-    pegForest(b, y + 60, 4, 90, 60, 7, near(field2, 52));
+    pegForest(b, y + 60, 4, 90, 60, 7, (x, py) => near(field2, 52)(x, py) || near([[400, y + 442]], 205 + ARM_ROOM)(x, py));
     b.bumper(400, y + 90, 26);
     b.bomb(220, y + 170, 18);
     b.bomb(580, y + 170, 18);
-    b.bumper(400, y + 260, 22);
-    b.spinner(400, y + 420, 185, -1.0, { arms: 4 });
-    y += 560;
+    b.spinner(400, y + 442, 205, -1.7, { arms: 4 });
+    b.bumper(90, y + 330, 22, { kick: 800 });
+    b.bumper(710, y + 330, 22, { kick: 800 });
+    y += 598;
 
     // 2목: 좁은 문 셋 → 아래 범퍼 둘.
     y = splitNeck(y, 120, 130, 80, [165, 400, 635]);
     b.bumper(280, y + 70, 22);
     b.bumper(520, y + 70, 22);
 
-    // 3들판: 핀 숲 가운데 폭탄, 아래 풍차 셋이 계단처럼.
-    pegForest(b, y + 140, 4, 80, 60, 7, near([[400, y + 230]], 50));
-    b.bomb(400, y + 230, 18);
-    b.spinner(170, y + 460, 125, 1.5, { arms: 2 });
-    b.spinner(400, y + 560, 125, -1.3, { arms: 3 });
-    b.spinner(630, y + 660, 125, 1.5, { arms: 2 });
-    y += 820;
-
-    // 3관문: 풍차 셋이 나란히(가운데가 반대로).
-    b.spinner(140, y, 105, -1.6, { arms: 2 });
-    b.spinner(400, y, 105, 1.4, { arms: 3 });
-    b.spinner(660, y, 105, -1.6, { arms: 2 });
-    y += 130;
+    // 3들판: 핀 숲 가운데 폭탄, 아래 큰 풍차 둘이 왼쪽·오른쪽으로 치우쳐 공을 넘겨준다.
+    const mills3 = [
+      [320, y + 455],
+      [480, y + 850],
+    ];
+    pegForest(b, y + 140, 4, 80, 60, 7, (x, py) => near([[400, y + 230]], 50)(x, py) || near(mills3, 205 + ARM_ROOM)(x, py));
+    b.bomb(400, y + 200, 18);
+    b.spinner(mills3[0][0], mills3[0][1], 205, 1.8, { arms: 4 });
+    b.spinner(mills3[1][0], mills3[1][1], 205, -1.8, { arms: 4 });
+    // 풍차 옆 넓은 쪽으로 빠지는 공을 풍차 쪽으로 되친다.
+    b.bumper(680, y + 400, 24, { kick: 800 });
+    b.bumper(690, y + 560, 22, { kick: 800 });
+    b.bumper(120, y + 730, 24, { kick: 800 });
+    b.bumper(110, y + 890, 22, { kick: 800 });
+    y += 975;
 
     // 4들판: 범퍼와 핀, 폭탄.
     const field4 = [
       [200, y + 130],
       [600, y + 130],
-      [400, y + 230],
+      [400, y + 170],
     ];
     const sides4 = [
       [130, y + 330],
       [670, y + 330],
     ];
-    pegForest(b, y + 60, 5, 80, 60, 7, (x, py) => near(field4.concat(sides4), 55)(x, py) || near([[400, y + 420]], 165)(x, py));
+    pegForest(b, y + 60, 5, 80, 60, 7, (x, py) => near(field4.concat(sides4), 55)(x, py) || near([[480, y - 125]], 205 + ARM_ROOM)(x, py) || near([[400, y + 415]], 185 + ARM_ROOM)(x, py));
     b.bumper(200, y + 130, 26);
     b.bumper(600, y + 130, 26);
-    b.bomb(400, y + 230, 18);
+    b.bomb(400, y + 170, 18);
     for (const [x, py] of sides4) b.bumper(x, py, 22, { kick: 800 });
-    b.spinner(400, y + 420, 145, 1.2, { arms: 4 });
-    y += 560;
+    b.spinner(400, y + 415, 185, 1.8, { arms: 4 });
+    y += 610;
 
     // 4목: 문 둘(바위 위 범퍼) → 문마다 아래 범퍼.
     y = splitNeck(y, 120, 150, 80, [245, 555], 800);
@@ -656,35 +740,37 @@
     b.bumper(555, y + 70, 22);
 
     // 5들판: 핀 숲과 폭탄 둘.
-    pegForest(b, y + 140, 5, 80, 60, 7, near([[260, y + 260], [540, y + 260]], 50));
-    b.bomb(260, y + 260, 18);
-    b.bomb(540, y + 260, 18);
-    y += 480;
+    const mills5 = [
+      [200, y + 450],
+      [600, y + 450],
+    ];
+    pegForest(b, y + 140, 4, 80, 60, 7, (x, py) => near([[260, y + 215], [540, y + 215]], 50)(x, py) || near(mills5, 178 + ARM_ROOM)(x, py));
+    b.bomb(260, y + 215, 18);
+    b.bomb(540, y + 215, 18);
+    y += 450;
 
-    // 5관문: 큰 풍차 둘(1관문보다 조금 작고 빠름).
-    b.spinner(225, y, 140, -1.5, { arms: 3 });
-    b.spinner(575, y, 140, 1.5, { arms: 3 });
+    // 5관문: 큰 풍차 둘(1관문과 반대로 돈다).
+    b.spinner(mills5[0][0], mills5[0][1], 178, -1.8, { arms: 4 });
+    b.spinner(mills5[1][0], mills5[1][1], 178, 1.8, { arms: 4 });
     y += 140;
 
-    // 6들판: 핀 숲과 범퍼, 아래 엇갈린 풍차 둘.
+    // 6들판: 핀 숲과 범퍼, 아래 큰 풍차.
     const field6 = [
       [400, y + 140],
-      [180, y + 220],
-      [620, y + 220],
+      [110, y + 130],
+      [620, y + 200],
     ];
-    const sides6 = [
-      [120, y + 330],
-      [680, y + 330],
-    ];
-    pegForest(b, y + 70, 5, 80, 60, 7, near(field6.concat(sides6), 55));
+    const sides6 = [[725, y + 240]];
+    const mill6 = [400, y + 447];
+    pegForest(b, y + 70, 5, 80, 60, 7, (x, py) => near(field6.concat(sides6), 55)(x, py) || near([mill6], 190 + ARM_ROOM)(x, py));
     for (const [x, py] of field6) b.bumper(x, py, 24);
     for (const [x, py] of sides6) b.bumper(x, py, 22, { kick: 800 });
-    // 들판 아래: 엇갈려 도는 풍차 둘과 목 앞 범퍼 줄(풍차 둘이 같은 높이면 가로를 막아 좁은 목이 된다).
-    b.spinner(270, y + 350, 125, 2.4, { arms: 3 });
-    b.spinner(530, y + 480, 125, -2.4, { arms: 3 });
-    b.bumper(690, y + 440, 20, { kick: 800 });
-    for (const x of [130, 330, 670]) b.bumper(x, y + 548, 18, { kick: 800 });
-    y += 580;
+    // 들판 아래: 큰 풍차와 목 앞 양옆 범퍼.
+    b.spinner(mill6[0], mill6[1], 190, 2.0, { arms: 4 });
+    b.bumper(105, y + 400, 22, { kick: 800 });
+    b.bumper(695, y + 400, 22, { kick: 800 });
+    for (const x of [130, 670]) b.bumper(x, y + 548, 18, { kick: 800 });
+    y += 597;
 
     // 6목: 좁은 문 셋(바위 위 범퍼 둘), 문마다 작은 풍차 회전문 → 가운데 문 아래 폭탄.
     // 풍차 팔 끝(두께 포함)이 문 기둥에 닿을 만큼 길어, 공이 팔 끝과 기둥 사이에 끼어 맴돌지 않고 팔에 실려 넘어간다.
@@ -694,34 +780,35 @@
     b.bumper(250, y + 95, 16, { kick: 800 });
     b.bumper(550, y + 95, 16, { kick: 800 });
 
-    // 7들판: 마지막 긴 핀 숲. 범퍼 셋과 폭탄, 아래 작은 풍차 둘.
+    // 7들판: 마지막 긴 핀 숲. 범퍼와 폭탄, 아래 큰 풍차 둘.
     const field7 = [
       [250, y + 230],
       [550, y + 230],
-      [400, y + 400],
-      [170, y + 520],
-      [630, y + 520],
+      [400, y + 360],
     ];
     const sides7 = [
-      [100, y + 360],
-      [700, y + 360],
-      [400, y + 600],
+      [100, y + 300],
+      [700, y + 300],
     ];
-    pegForest(b, y + 150, 9, 80, 60, 7, near(field7.concat(sides7), 55));
+    const mills7 = [
+      [205, y + 560],
+      [595, y + 560],
+    ];
+    pegForest(b, y + 150, 9, 80, 60, 7, (x, py) => near(field7.concat(sides7), 55)(x, py) || near(mills7, 178 + ARM_ROOM)(x, py));
     b.bumper(250, y + 230, 24);
     b.bumper(550, y + 230, 24);
-    b.bomb(400, y + 400, 18);
-    b.bumper(170, y + 520, 24);
-    b.bumper(630, y + 520, 24);
+    b.bomb(400, y + 360, 18);
     for (const [x, py] of sides7) b.bumper(x, py, 20, { kick: 800 });
-    b.spinner(280, y + 690, 105, 3, { arms: 3 });
-    b.spinner(520, y + 690, 105, -3, { arms: 3 });    y += 760;
+    b.spinner(mills7[0][0], mills7[0][1], 178, 2.0, { arms: 4 });
+    b.spinner(mills7[1][0], mills7[1][1], 178, -2.0, { arms: 4 });
+    y += 760;
 
     // 결승 깔때기: 위 그릇에서 허리(폭 300)로 모였다가 아래 그릇에서 다시 마지막 풍차 집으로 모인다.
     // 위 그릇에는 큰 4팔 풍차, 허리에는 3팔 풍차 회전문, 아래 그릇 끝에는 마지막 풍차(finaleFunnel)가 선다.
     const goalY = y + FINALE_HEIGHT;
     const height = goalY + 200;
     const finale = finaleFunnel(b, y, goalY, {
+      last: 'launcher',
       waists: [
         { y: y + 520, left: 250, right: 550 },
         { y: y + 660, left: 255, right: 545 },
@@ -782,6 +869,7 @@
         spinner: '#f0c419',
         slider: '#6c8ebf',
         bomb: '#2e3440',
+        launcher: '#e0342b',
         goal: '#1f2a36',
       },
       shapes: b.shapes,

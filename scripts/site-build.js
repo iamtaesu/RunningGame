@@ -8,7 +8,7 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'public');
-const SITE = ['index.html', 'common', 'game', 'race', 'roulette'];
+const SITE = ['index.html', 'common', 'game', 'race', 'pinball'];
 
 function build() {
   fs.rmSync(OUT, { recursive: true, force: true });

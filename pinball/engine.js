@@ -29,8 +29,11 @@
     bumper: { restitution: 0.8, kick: 325 },
     spinner: { restitution: 0.5, arms: 2, length: 100, speed: 1, angle: 0, thick: 5 },
     slider: { restitution: 0.4, dx: 0, dy: 0, period: 4, phase: 0, thick: 0 },
-    bomb: { blast: 160, power: 450, cooldown: 8 },
+    bomb: { blast: 160, power: 450, cooldown: 8, under: 0 }, // under: 터지는 힘의 가운데를 이만큼 아래에 둔다(공이 위로 날아간다)
+    // 튕김판: 가운데 (x, y), 절반 길이 half. 위로 above·아래로 below 안에 공이 들어오면 0~delay초 뒤(시드 난수) 갑자기 튀어 올라 쳐올린다.
+    launcher: { half: 50, above: 60, below: 40, kick: 450, cooldown: 7, delay: 4, rise: 60 },
   };
+  const LAUNCH_SHOW = 0.6; // 튕김판이 튀어 올랐다가 제자리로 돌아오는 시간(초, 그리기용)
 
   function isNumber(value) {
     return typeof value === 'number' && Number.isFinite(value);
@@ -97,6 +100,14 @@
     return { x: shape.dx * s, y: shape.dy * s, vx: shape.dx * w * c, vy: shape.dy * w * c };
   }
 
+  // 튕김판이 지금 제자리에서 올라간 높이(그리기용). 확 튀어 올랐다가 천천히 내려온다.
+  function launcherRise(shape, time) {
+    const age = isNumber(shape.firedAt) ? time - shape.firedAt : -1;
+    if (age < 0 || age >= LAUNCH_SHOW) return 0;
+    const up = LAUNCH_SHOW * 0.2;
+    return shape.rise * (age < up ? age / up : 1 - (age - up) / (LAUNCH_SHOW - up));
+  }
+
   // 구조물이 차지할 수 있는 가장 큰 사각형(움직임 포함).
   function shapeBounds(shape) {
     switch (shape.type) {
@@ -150,6 +161,11 @@
       shape.armed = true;
       shape.rearmAt = 0;
     }
+    if (shape.type === 'launcher') {
+      shape.readyAt = 0; // 이때부터 다시 공을 기다린다
+      shape.fireAt = null; // 튀어 오를 시각(공이 들어온 뒤에 정한다)
+      shape.firedAt = null;
+    }
     return shape;
   }
 
@@ -184,7 +200,7 @@
       maxShapeSpeed = 0;
       for (const shape of shapes) {
         maxShapeSpeed = Math.max(maxShapeSpeed, shapeSurfaceSpeed(shape));
-        if (shape.type === 'bomb') continue; // 폭탄은 막지 않고 닿았는지만 따로 본다
+        if (shape.type === 'bomb' || shape.type === 'launcher') continue; // 막지 않고 닿았는지만 따로 본다
         const b = shapeBounds(shape);
         const reach = gridMargin;
         const x0 = Math.floor((b.minX - reach) / SHAPE_CELL);
@@ -375,7 +391,7 @@
       events.push({ type: 'explode', shapeId: bomb.id, ballId: triggerBall.id, x: bomb.x, y: bomb.y });
       for (const ball of balls) {
         const dx = ball.x - bomb.x;
-        const dy = ball.y - bomb.y;
+        const dy = ball.y - (bomb.y + bomb.under);
         const dist = Math.hypot(dx, dy);
         if (dist >= bomb.blast) continue;
         let nx;
@@ -393,6 +409,29 @@
         ball.vy += ny * push;
         clampSpeed(ball);
       }
+    }
+
+    // 튕김판: 공을 밀어 옮기지 않고 속도만 위로 바꾼다(좁은 풍차 어귀에서 공이 벽을 뚫지 않게).
+    function runLauncher(shape) {
+      if (time < shape.readyAt) return;
+      const inside = balls.filter(
+        (b) => Math.abs(b.x - shape.x) <= shape.half + b.r && b.y >= shape.y - shape.above && b.y <= shape.y + shape.below
+      );
+      if (shape.fireAt === null) {
+        if (inside.length) shape.fireAt = time + rng() * shape.delay;
+        return;
+      }
+      if (time < shape.fireAt) return;
+      shape.fireAt = null;
+      if (!inside.length) return; // 그새 모두 빠져나갔으면 다음 공을 기다린다
+      shape.firedAt = time;
+      shape.readyAt = time + shape.cooldown;
+      for (const ball of inside) {
+        ball.vy = Math.min(ball.vy, -shape.kick * rng.range(0.75, 1));
+        ball.vx += ((ball.x - shape.x) / shape.half) * shape.kick * 0.15;
+        clampSpeed(ball);
+      }
+      events.push({ type: 'launch', shapeId: shape.id, x: shape.x, y: shape.y, count: inside.length });
     }
 
     function collideBalls() {
@@ -493,6 +532,7 @@
       }
       // 폭탄: 장전된 폭탄에 공이 닿으면 터진다(한 단계에 폭탄 하나당 한 번).
       for (const shape of shapes) {
+        if (shape.type === 'launcher') runLauncher(shape);
         if (shape.type !== 'bomb' || !shape.armed) continue;
         for (const ball of balls) {
           const reach = shape.r + ball.r;
@@ -572,6 +612,7 @@
     DEFAULT_BALL_R,
     createRng,
     createWorld,
+    launcherRise,
     shapeSegments,
     spinnerAngle,
     sliderOffset,

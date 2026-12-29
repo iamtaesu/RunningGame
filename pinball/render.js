@@ -16,6 +16,7 @@
   const MAX_SHAKE = 18; // 화면 흔들림 최대 폭(맵 단위)
   const BUMP_GLOW = 0.18; // 범퍼가 맞고 커졌다 돌아오는 시간(초)
   const EXPLODE_PARTICLES = 26;
+  const LAUNCH_PARTICLES = 14;
   const FINISH_PARTICLES = 14;
   const BUMP_PARTICLES = 3;
   const PARTICLE_GRAVITY = 700;
@@ -137,6 +138,10 @@
         const debris = ['#ffd23f', '#ff8a3d', '#e8412c', '#3a3a46'];
         burst(ev.x, ev.y, EXPLODE_PARTICLES, 200, 620, 0.5, 1.1, 5, (i) => debris[i % debris.length], false);
         shake = Math.min(MAX_SHAKE, shake + 12);
+      } else if (ev.type === 'launch') {
+        if (!isNumber(ev.x) || !isNumber(ev.y)) return;
+        burst(ev.x, ev.y, LAUNCH_PARTICLES, 200, 460, 0.3, 0.7, 4, (i) => (i % 2 ? '#ffffff' : '#ffd23f'), false);
+        shake = Math.min(MAX_SHAKE, shake + 6);
       } else if (ev.type === 'finish') {
         if (!isNumber(ev.x) || !isNumber(ev.y)) return;
         const base = isNumber(ev.ballId) ? ev.ballId : 0;
@@ -326,7 +331,7 @@
         minY = Math.min(s.y1, s.y2) - dy;
         maxY = Math.max(s.y1, s.y2) + dy;
       } else {
-        const reach = s.type === 'spinner' ? s.length || 0 : s.r || 0;
+        const reach = s.type === 'spinner' ? s.length || 0 : s.type === 'launcher' ? s.rise : s.r || 0;
         minY = s.y - reach;
         maxY = s.y + reach;
       }
@@ -346,6 +351,20 @@
           ctx.lineWidth = Math.max(8, (s.thick || 0) * 2);
           for (const seg of Engine.shapeSegments(s, time)) line(seg.x1, seg.y1, seg.x2, seg.y2);
           return;
+        case 'launcher': {
+          // 튕김판: 쉴 때는 어귀에 흐리게 걸쳐 있고(공이 지나간다), 칠 때 또렷해지며 확 튀어 오른다.
+          const rise = Engine.launcherRise(s, time);
+          ctx.globalAlpha = rise > 0 ? 1 : 0.4;
+          ctx.strokeStyle = theme.launcher || theme.accent;
+          if (rise > 0) {
+            ctx.lineWidth = 4;
+            for (const x of [-0.5, 0.5]) line(s.x + x * s.half, s.y, s.x + x * s.half, s.y - rise);
+          }
+          ctx.lineWidth = 10;
+          line(s.x - s.half, s.y - rise, s.x + s.half, s.y - rise);
+          ctx.globalAlpha = 1;
+          return;
+        }
         case 'spinner': {
           ctx.strokeStyle = theme.spinner;
           ctx.lineWidth = Math.max(8, (s.thick || 0) * 2);

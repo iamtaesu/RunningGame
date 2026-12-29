@@ -1,6 +1,6 @@
 'use strict';
 
-// 로컬 서버: 첫 화면, 달리기 추첨(race/), 행운볼 추첨(roulette/), 달리기 게임(game/)과 /api/game/* 를 메모리 저장소로 함께 서비스한다.
+// 로컬 서버: 첫 화면, 달리기 추첨(race/), 행운볼 추첨(pinball/), 달리기 게임(game/)과 /api/game/* 를 메모리 저장소로 함께 서비스한다.
 //   node scripts/game-dev.js [포트]
 // 서버를 끄면 기록은 사라진다. 화면 파일이 아직 없으면 404다.
 
@@ -34,7 +34,7 @@ function sendText(res, status, text) {
   res.end(text);
 }
 
-// 첫 화면과 race/·roulette/·game/·common/(공유 캐릭터) 아래 파일만 내보낸다. 그 밖의 저장소 파일은 404다.
+// 첫 화면과 race/·pinball/·game/·common/(공유 캐릭터) 아래 파일만 내보낸다. 그 밖의 저장소 파일은 404다.
 function serveStatic(req, res, pathname, root) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, '지원하지 않는 요청 방식입니다');
   let relative;
@@ -43,14 +43,14 @@ function serveStatic(req, res, pathname, root) {
   } catch (error) {
     return sendText(res, 400, '주소가 올바르지 않습니다');
   }
-  if (['/game', '/race', '/roulette'].includes(relative)) {
+  if (['/game', '/race', '/pinball'].includes(relative)) {
     res.statusCode = 302;
     res.setHeader('Location', relative + '/');
     res.setHeader('Cache-Control', 'no-store');
     return res.end();
   }
   if (relative.endsWith('/')) relative += 'index.html';
-  const bases = ['race', 'roulette', 'game', 'common'].map((dir) => path.join(root, dir) + path.sep);
+  const bases = ['race', 'pinball', 'game', 'common'].map((dir) => path.join(root, dir) + path.sep);
   const file = path.join(root, relative);
   if (relative.includes('\0') || (relative !== '/index.html' && !bases.some((base) => file.startsWith(base)))) return sendText(res, 404, '없는 주소입니다');
   return fs.readFile(file, (error, data) => {
@@ -101,7 +101,7 @@ if (require.main === module) {
   const server = createServer();
   server.listen(port, () => {
     console.log('로컬 서버(메모리 저장소): http://localhost:' + port + '/');
-    console.log('추첨: /race/ 와 /roulette/   게임 휴대폰: /game/');
+    console.log('추첨: /race/ 와 /pinball/   게임 휴대폰: /game/');
     console.log('전광판: /game/screen.html   봇: node scripts/game-bots.js --room 코드 --count 20 --port ' + port);
   });
 }

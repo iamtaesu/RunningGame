@@ -1,5 +1,5 @@
 // 행운볼 추첨 효과음: Web Audio로 그 자리에서 합성한다(소리 파일 없음).
-// 범퍼 "통", 폭탄 "펑"(잡음), 도착 "딩", 끝 팡파르. 같은 소리가 짧은 시간에 몰리면 개수를 제한한다.
+// 범퍼 "통", 폭탄 "펑"(잡음), 튕김판 "뿅", 도착 "딩", 끝 팡파르. 같은 소리가 짧은 시간에 몰리면 개수를 제한한다.
 // 브라우저가 오디오를 허용하면 항상 효과음을 낸다.
 // 브라우저(window.RouletteSound)와 Node 테스트(require)가 같은 파일을 쓴다.
 (function (root, factory) {
@@ -13,6 +13,7 @@
   const LIMITS = {
     bump: { window: 0.25, max: 3 },
     explode: { window: 0.4, max: 2 },
+    launch: { window: 0.4, max: 1 },
     finish: { window: 0.3, max: 3 },
     fanfare: { window: 2, max: 1 },
   };
@@ -134,6 +135,10 @@
       bump(t) {
         tone(240, 110, t, 0.12, 'sine', 0.5);
       },
+      // 튕김판 "뿅": 낮은 소리에서 확 올라간다.
+      launch(t) {
+        tone(160, 900, t, 0.28, 'triangle', 0.7);
+      },
       explode(t) {
         const src = ctx.createBufferSource();
         src.buffer = noiseBuffer();
@@ -161,7 +166,7 @@
       },
     };
 
-    // kind: 'bump' | 'explode' | 'finish' | 'fanfare'. 실제로 냈으면 true.
+    // kind: 'bump' | 'explode' | 'launch' | 'finish' | 'fanfare'. 실제로 냈으면 true.
     function play(kind) {
       if (status() !== 'ready' || !master || !SYNTH[kind]) return false;
       const now = ctx.currentTime;
@@ -181,6 +186,7 @@
         if (!ev) continue;
         if (ev.type === 'bump') play('bump');
         else if (ev.type === 'explode') play('explode');
+        else if (ev.type === 'launch') play('launch');
         else if (ev.type === 'finish') play('finish');
       }
     }

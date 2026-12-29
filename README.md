@@ -2,7 +2,7 @@
 
 머리 큰 꼬마 선수들이 달리는 추첨과 게임, 공이 굴러 내려오는 핀볼 추첨입니다. 큰 화면(빔 프로젝터)과 노트북, 휴대폰에서 쓸 수 있습니다.
 
-| | 달리기 추첨 `/race/` | 행운볼 추첨 `/roulette/` | 달리기 게임 `/game/` |
+| | 달리기 추첨 `/race/` | 행운볼 추첨 `/pinball/` | 달리기 게임 `/game/` |
 |---|---|---|---|
 | 하는 일 | 이름을 넣으면 캐릭터들이 달려 순위를 정합니다 | 이름을 넣으면 공들이 핀볼 코스를 굴러 내려와 순위를 정합니다 | 참가자가 휴대폰을 눌러 직접 달립니다 |
 | 인원 | 2~50명 | 공 2~100개 | 최대 50명 |
@@ -29,7 +29,7 @@ node scripts/game-bots.js --room 1234 --count 20 --port 3000
 
 ## 배포
 
-- **추첨만**: `npm run build`로 만든 `public/`을 아무 정적 호스팅에 올립니다. 파일 주소가 `/race/`, `/roulette/`, `/common/`으로 시작하므로 도메인의 맨 위에 두어야 합니다.
+- **추첨만**: `npm run build`로 만든 `public/`을 아무 정적 호스팅에 올립니다. 파일 주소가 `/race/`, `/pinball/`, `/common/`으로 시작하므로 도메인의 맨 위에 두어야 합니다.
 - **게임까지**: Vercel에 이 저장소를 연결하고 Upstash Redis를 붙입니다. 환경 변수는 `KV_REST_API_URL`과 `KV_REST_API_TOKEN`(또는 `UPSTASH_REDIS_REST_URL`과 `UPSTASH_REDIS_REST_TOKEN`)입니다. 키는 저장소에 올리지 마세요.
 - **일반 Node 서버로**: Node.js를 계속 켜 둘 수 있는 곳이면 시작 명령 `node scripts/game-dev.js $PORT`로 추첨과 게임이 모두 돌아갑니다. Redis는 필요 없지만 방과 기록을 메모리에 두므로 서버가 다시 켜지면 사라지고, 서버는 한 대만 띄워야 합니다.
 
@@ -46,7 +46,7 @@ npm test    # 약 5초
 | 폴더 | 내용 |
 |---|---|
 | `race/` | 달리기 추첨 ([사용법](race/README.md), [규칙과 화면 명세](docs/race-spec.md)) |
-| `roulette/` | 행운볼 추첨 ([사용법](roulette/README.md)) |
+| `pinball/` | 행운볼 추첨 ([사용법](pinball/README.md)) |
 | `game/` | 달리기 게임 화면 ([진행자용 사용법](game/README.md)) |
 | `api/` | 달리기 게임 서버 |
 | `common/` | 달리기 추첨과 게임이 함께 쓰는 캐릭터 |

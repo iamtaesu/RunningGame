@@ -1,6 +1,6 @@
 'use strict';
 
-// 행운볼 추첨 화면(roulette/app.js)을 브라우저 없이 돌려 보는 가짜 앱 하네스.
+// 행운볼 추첨 화면(pinball/app.js)을 브라우저 없이 돌려 보는 가짜 앱 하네스.
 // 가짜 DOM·2D 문맥·localStorage·Wake Lock을 한곳에 모은다.
 // 테스트 파일이 아니므로 이름이 .test.js로 끝나지 않는다(node --test 글롭에 잡히지 않음).
 
@@ -121,7 +121,7 @@ function makeElements(ids) {
     for (const id of ids) els[id] = makeElement(id === 'board' ? 'canvas' : 'div', id);
     return { els, labels };
   }
-  const html = read('roulette/index.html');
+  const html = read('pinball/index.html');
   for (const m of html.matchAll(/<button[^>]*id="([^"]+)"[^>]*>([^<]*)<\/button>/g)) labels[m[1]] = m[2];
   for (const m of html.matchAll(/id="([^"]+)"/g)) {
     const id = m[1];
@@ -223,7 +223,7 @@ function openApp(opts) {
   sandbox.self = sandbox;
   vm.createContext(sandbox);
   for (const file of ['engine', 'maps', 'race', 'render', 'sound', 'app']) {
-    const name = 'roulette/' + file + '.js';
+    const name = 'pinball/' + file + '.js';
     vm.runInContext(read(name), sandbox, { filename: name });
   }
   let frameNow = 0;
