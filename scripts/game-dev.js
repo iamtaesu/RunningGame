@@ -50,6 +50,7 @@ function serveStatic(req, res, pathname, root) {
     return res.end();
   }
   if (relative.endsWith('/')) relative += 'index.html';
+  else if (!path.extname(relative)) relative += '.html'; // /game/screen → screen.html
   const bases = ['race', 'pinball', 'game', 'common'].map((dir) => path.join(root, dir) + path.sep);
   const file = path.join(root, relative);
   if (relative.includes('\0') || (relative !== '/index.html' && !bases.some((base) => file.startsWith(base)))) return sendText(res, 404, '없는 주소입니다');
@@ -102,7 +103,7 @@ if (require.main === module) {
   server.listen(port, () => {
     console.log('로컬 서버(메모리 저장소): http://localhost:' + port + '/');
     console.log('추첨: /race/ 와 /pinball/   게임 휴대폰: /game/');
-    console.log('전광판: /game/screen.html   봇: node scripts/game-bots.js --room 코드 --count 20 --port ' + port);
+    console.log('전광판: /game/screen   봇: node scripts/game-bots.js --room 코드 --count 20 --port ' + port);
   });
 }
 

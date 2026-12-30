@@ -1835,6 +1835,127 @@ body.p-has-hud .p-net {
   to { background-position: 0 -200%; }
 }
 
+/* ── 전광판을 세로 화면(휴대폰·세워 둔 태블릿)에서 열 때 ──
+   가로 배치는 높이(vh) 기준이라 세로에서는 오른쪽이 잘린다. 세로에서는 위에서 아래로 쌓고, 글자는 폭(vw) 기준으로 잡고,
+   넘치면 화면을 밀어 내려 본다. 경기 화면만 한 화면에 맞춘다(밀지 않는다). */
+@media (orientation: portrait) {
+  /* 참가자 휴대폰 화면도 같은 파일을 쓰고 이름이 겹치는 것이 있어 모두 body.game-screen 안에만 건다. */
+  body.game-screen .screen-main {
+    padding: 4vw 4vw calc(14vw + env(safe-area-inset-bottom));
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  body.game-screen.game-live .screen-main {
+    padding: 3vw 3vw calc(3vw + env(safe-area-inset-bottom));
+    overflow: hidden;
+  }
+
+  body.game-screen .screen-hint { font-size: 5vw; }
+  body.game-screen .net-warning { width: max-content; max-width: 92vw; padding: 1.6vw 4vw; font-size: 3.8vw; }
+  body.game-screen .sound-hint { right: 4vw; bottom: calc(2vw + env(safe-area-inset-bottom)); padding: 1.2vw 3vw; font-size: 3.4vw; }
+
+  body.game-screen.game-live .sound-hint { top: 26vw; bottom: auto; background: var(--navy); } /* 관중석 위. 진행자 버튼과 TOP 5를 가리지 않게 */
+
+  /* 버튼: 손가락으로 누르기 좋은 높이 */
+  body.game-screen .big-btn { padding: 3.2vw 6vw; font-size: 5vw; }
+  body.game-screen .host-btn,
+  body.game-screen .game-pick .host-btn,
+  body.game-screen .start-row .host-btn { min-height: 11vw; padding: 2vw 4vw; font-size: 4.2vw; }
+  body.game-screen .start-row .host-btn.primary { padding: 2.4vw 6vw; font-size: 5.2vw; }
+  body.game-screen .host-bar,
+  body.game-screen .start-row,
+  body.game-screen .home-again { gap: 2.4vw; }
+  body.game-screen .host-note { padding: 1.6vw 3vw; font-size: 3.8vw; }
+
+  /* 처음 화면 */
+  body.game-screen .home { width: 100%; gap: 5vw; }
+  body.game-screen .home-title { font-size: 11vw; }
+  body.game-screen .home-sub { font-size: 4vw; word-break: keep-all; }
+  body.game-screen .home-view { flex-direction: column; align-items: center; gap: 3vw; }
+  body.game-screen .code-input { width: 62vw; padding: 3vw 2vw; font-size: 5vw; letter-spacing: 0.1em; }
+  body.game-screen .home-error { font-size: 4vw; }
+
+  /* 자동 갱신 멈춤 막 */
+  body.game-screen .pause-veil { gap: 5vw; padding: 0 6vw; }
+  body.game-screen .pause-title { font-size: 7vw; word-break: keep-all; }
+  body.game-screen .pause-sub { font-size: 4vw; word-break: keep-all; }
+  body.game-screen .pause-resume { padding: 3.4vw 8vw; font-size: 5.4vw; }
+
+  /* 로비: QR·코드 아래에 종목과 참가자. 진행자 버튼은 명단보다 위에 둔다(명단이 길어도 바로 보이게). */
+  body.game-screen .lobby { flex: none; display: flex; flex-direction: column; gap: 5vw; }
+  body.game-screen .lobby-join { gap: 2vw; }
+  body.game-screen .lobby-guide { font-size: 5vw; }
+  body.game-screen .qr { width: 58vw; height: 58vw; border-radius: 3vw; }
+  body.game-screen .room-code { font-size: 17vw; margin-right: -0.15em; }
+  body.game-screen .join-url { max-width: 100%; font-size: 3.4vw; text-align: center; overflow-wrap: anywhere; }
+  body.game-screen .lobby-info { gap: 3.4vw; }
+  body.game-screen .screen-title { display: none; }
+  body.game-screen .game-card { padding: 3vw 4vw; }
+  body.game-screen .game-name { margin-bottom: 1vw; font-size: 6vw; }
+  body.game-screen .game-desc { font-size: 4vw; word-break: keep-all; }
+  body.game-screen .lobby-host { order: 1; gap: 3vw; padding-bottom: 0; }
+  body.game-screen .game-pick { width: 100%; gap: 2vw; padding: 2.4vw; }
+  body.game-screen .game-pick-label { width: 100%; margin: 0; font-size: 3.6vw; }
+  body.game-screen .game-pick .host-btn { flex: 1 1 100%; }
+  body.game-screen .game-pick .host-btn .picked { margin-left: 2vw; padding: 0.4vw 2vw; font-size: 3.4vw; }
+  body.game-screen .start-row { width: 100%; }
+  body.game-screen .start-row .host-btn { flex: 1 1 auto; }
+  body.game-screen .lobby-count { order: 2; font-size: 5vw; }
+  body.game-screen .name-list { order: 3; flex: none; overflow: visible; gap: 2vw; }
+  body.game-screen .name-chip { padding: 1vw 3vw; font-size: 4.4vw; }
+  body.game-screen .name-empty { font-size: 4vw; }
+
+  /* 경기: 트랙 아래에 TOP 5 */
+  body.game-screen .race { gap: 2vw; }
+  body.game-screen .race-top { flex-wrap: wrap; gap: 1vw 3vw; }
+  body.game-screen .race-label { padding: 1vw 3vw; border-radius: 2vw; font-size: 4.6vw; }
+  body.game-screen .race-timer { font-size: 9vw; line-height: 1; }
+  body.game-screen .race-survival { order: 1; width: 100%; font-size: 4vw; }
+  body.game-screen .race-mid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 2vw; }
+  body.game-screen .count-overlay { font-size: 42vw; }
+  body.game-screen .count-overlay.finish { font-size: 20vw; letter-spacing: 0; }
+  body.game-screen .finish-note { top: calc(50% + 13vw); padding: 2vw 3vw; font-size: 4vw; }
+  body.game-screen .fever-banner { padding: 1vw 4vw; font-size: 4vw; }
+  /* 카운트다운 안내에서 TOP 5로 바뀔 때 트랙 크기가 흔들리지 않게 높이를 정해 둔다 */
+  body.game-screen .top5 { box-sizing: border-box; height: 45vw; padding: 2.4vw 3vw; border-radius: 2vw; }
+  body.game-screen .top5-title { margin-bottom: 1.4vw; font-size: 4vw; }
+  body.game-screen .top5-guide { gap: 2vw; }
+  body.game-screen .top5-guide .guide-main { font-size: 5.4vw; }
+  body.game-screen .top5-guide .guide-how { font-size: 4vw; }
+  body.game-screen .top5-list { gap: 0.8vw; }
+  body.game-screen .top5-row { grid-template-columns: 1.4em minmax(0, 1fr) auto; grid-template-areas: "rank name d"; column-gap: 1vw; font-size: 4.6vw; line-height: 1.2; }
+  body.game-screen .race-host { padding-right: 0; }
+  body.game-screen .race-host .host-btn { padding: 1.4vw 3vw; font-size: 3.8vw; }
+
+  /* 라운드 결과·시상: 다음 안내와 진행자 버튼을 명단 위에 두고, 명단은 한 줄에 한 명씩 */
+  body.game-screen .result,
+  body.game-screen .finished { flex: none; gap: 3vw; }
+  body.game-screen .result-title { font-size: 7.4vw; word-break: keep-all; }
+  body.game-screen .result-next { font-size: 4.6vw; word-break: keep-all; }
+  body.game-screen .hold-left { font-size: 4.2vw; }
+  body.game-screen .result-host { padding-bottom: 0; }
+  body.game-screen .result .result-list,
+  body.game-screen .finished .record-list { order: 1; flex: none; grid-auto-flow: row; grid-template-rows: none; grid-template-columns: minmax(0, 1fr); gap: 1.2vw; overflow: visible; }
+  body.game-screen .result-row,
+  body.game-screen .dense .result-row { gap: 2vw; font-size: 4.8vw; }
+  body.game-screen .finished .record-row { gap: 2vw; font-size: 4.2vw; }
+  body.game-screen .podium { gap: 3vw; }
+  body.game-screen .stands { width: 100%; gap: 1.4vw; }
+  body.game-screen .stand { flex: 1 1 0; width: auto; min-width: 0; }
+  body.game-screen .stand-fig { height: 30vw; }
+  body.game-screen .stand-name { font-size: 5vw; }
+  body.game-screen .stand-d { margin-bottom: 1vw; font-size: 3.6vw; }
+  body.game-screen .stand-block { font-size: 6vw; }
+  body.game-screen .stand-1 .stand-block { height: 20vw; }
+  body.game-screen .stand-2 .stand-block { height: 14vw; }
+  body.game-screen .stand-3 .stand-block { height: 10vw; }
+  body.game-screen .podium-rest { width: 100%; flex-direction: column; align-items: center; gap: 1.4vw; }
+  body.game-screen .podium-rest .podium-row { gap: 2vw; font-size: 4.8vw; }
+  body.game-screen .podium-rest .result-name { max-width: 50vw; }
+  body.game-screen .confetti { position: fixed; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   body {
     transition: none;

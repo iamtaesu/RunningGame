@@ -18,6 +18,7 @@
   const CHEER_KINDS = ['clap', 'fire', 'cheer'];
   const FINISH_LABEL = 'FINISH'; // endAt부터 결과 화면 전까지 경기 화면에 띄운다
   const HOME_SUB = '전광판 화면입니다. 방을 만들면 이 기기가 진행자가 됩니다';
+  const SMALL_TRACK = 900; // 트랙 폭이 이보다 좁으면(휴대폰) 픽셀 배율을 2까지 쓴다(CSS px)
   const LIVE_SCENES = ['countdown', 'playing']; // 남색 경기 화면(body.game-live). 그 밖은 크림
   const FINISH_SOUND_MS = C.GO_MS; // 끝난 뒤 이 시간 안에 본 화면만 호루라기를 낸다(출발 총소리와 같은 방식)
   // desc: 로비 게임 소개, how: 카운트다운 중 TOP 5 자리에 보이는 게임 방법 한 줄.
@@ -1727,15 +1728,11 @@
     function drawCanvas(m) {
       const canvas = st.refs.canvas;
       if (!canvas) return;
-      // 픽셀 배율은 1로 둔다(devicePixelRatio 무시). 글자는 DOM이라 흐려지지 않고, 큰 화면에서 그리기 비용이 1/4이다.
-      const cw = Math.max(1, Math.round(canvas.clientWidth));
-      const ch = Math.max(1, Math.round(canvas.clientHeight));
-      if (canvas.width !== cw || canvas.height !== ch) {
-        canvas.width = cw;
-        canvas.height = ch;
-      }
-      const ctx = canvas.getContext('2d');
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      // 큰 화면에서는 픽셀 배율을 1로 둔다(글자는 DOM이라 흐려지지 않고, 그리기 비용이 1/4이다).
+      // 휴대폰처럼 작은 화면은 1배로 그리면 흐려 보이고 그릴 양도 적어 2배까지 쓴다.
+      const fit = fitCanvas(canvas, canvas.clientWidth < SMALL_TRACK ? 2 : 1);
+      if (!fit) return;
+      const { ctx, w: cw, h: ch } = fit;
       const t = w.performance.now();
       // 보간 버퍼에서 1초 늦은 거리를 그린다. 남은 시간이 0이 된 뒤에도 결과 화면 전까지 그대로 이어 간다.
       const sampled = st.buffer.sample(serverNow());

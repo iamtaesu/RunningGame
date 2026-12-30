@@ -67,7 +67,7 @@ test('로컬 서버: 화면과 화면이 부르는 파일이 열리고, 방을 �
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => server.close());
   const base = 'http://127.0.0.1:' + server.address().port;
-  for (const page of ['/', '/race/', '/game/', '/game/screen.html']) {
+  for (const page of ['/', '/race/', '/game/', '/game/screen', '/game/screen.html']) {
     const html = await (await fetch(base + page)).text();
     for (const [, file] of html.matchAll(/(?:src|href)="(\/[^"]*)"/g)) {
       assert.equal((await fetch(base + file)).status, 200, page + ' → ' + file);
